@@ -1,0 +1,17 @@
+[project]
+name = "lead-mail-sorter"
+version = "0.1.0"
+description = "Web application for sorting email leads by webmail provider (SmarterMail, cPanel, Roundcube, and more)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "python-multipart>=0.0.12",
+    "playwright>=1.49.0",
+    "pytest>=8.3.0",
+    "httpx>=0.28.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+

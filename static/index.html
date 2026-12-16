@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lead Mail Sorter — Webmail Intelligence</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #11182c;
+      --panel-2: #172038;
+      --border: #25314d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #172042 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 24px 48px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .status-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .status-pill.running { color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); }
+    .status-pill.completed { color: #34d399; border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.1); }
+    .status-pill.cancelled, .status-pill.failed { color: #f87171; border-color: rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.1); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-gap { margin-top: 18px; }
+
+    .dropzone {
+      border: 1.5px dashed #37476d;
+      border-radius: 10px;
+      padding: 18px 14px;
+      text-align: center;
+      background: var(--panel-2);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(99, 102, 241, 0.08);
+    }
+    .dropzone input { display: none; }
+    .dropzone .title { font-size: 0.9rem; font-weight: 600; }
+    .dropzone .sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      margin-top: 12px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      resize: vertical;
+    }
+    textarea:focus { outline: none; border-color: var(--accent); }
+
+    .sorters-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sorter-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .sorter-item:hover { border-color: #42537d; }
+    .sorter-item input { margin-top: 3px; accent-color: var(--accent); }
+    .sorter-title { font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .sorter-pattern {
+      font-size: 0.72rem;
+      font-family: ui-monospace, monospace;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+    }
+    .sorter-desc { font-size: 0.78rem; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+
+    .mini-actions {
+      display: flex;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: #818cf8;
+      cursor: pointer;
+      padding: 0;
+      font-size: 0.78rem;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.85rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    input[type="number"], input[type="text"] {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.25); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 720px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); }
+    .stat-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    .stat-val.green { color: #34d399; }
+    .stat-val.red { color: #f87171; }
+
+    .progress-wrap {
+      background: var(--panel-2);
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #6366f1, #38bdf8);
+      transition: width 0.25s ease;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .exports {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .export-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .export-btn:hover { border-color: var(--accent); color: #c7d2fe; }
+    .export-btn.disabled { opacity: 0.45; pointer-events: none; }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0 10px;
+      flex-wrap: wrap;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .tab {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: rgba(99, 102, 241, 0.16);
+      border-color: var(--accent);
+      color: #e0e7ff;
+    }
+
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 460px;
+      background: var(--panel-2);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(37, 49, 77, 0.7);
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #131b31;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .badge-match { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+    .badge-miss { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+    .url-link { color: #38bdf8; text-decoration: none; font-family: ui-monospace, monospace; font-size: 0.78rem; }
+    .url-link:hover { text-decoration: underline; }
+    .empty-state {
+      text-align: center;
+      padding: 44px 20px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .error-banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.83rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Lead Mail Sorter</h1>
+        <p>Upload or paste leads and classify them by webmail infrastructure (SmarterMail, cPanel, Roundcube &amp; more).</p>
+      </div>
+      <div id="jobStatusPill" class="status-pill">Idle</div>
+    </header>
+
+    <div class="grid">
+      <!-- Left Controls -->
+      <div class="card">
+        <h2>1. Input Leads</h2>
+        <div id="dropzone" class="dropzone">
+          <input id="fileInput" type="file" accept=".txt,.csv" />
+          <div class="title" id="fileLabel">Drop .txt or .csv file here, or click to browse</div>
+          <div class="sub">Automatically extracts &amp; validates email addresses</div>
+        </div>
+        <textarea id="leadsText" placeholder="Or paste leads here (one per line, or comma-separated)...&#10;alice@example.com&#10;bob@company.org"></textarea>
+
+        <div class="row-between section-gap">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="dedupeCheck" checked style="accent-color:var(--accent);" />
+            <span>Deduplicate email addresses</span>
+          </label>
+        </div>
+
+        <div class="section-gap">
+          <h2>
+            <span>2. Select Sorters</span>
+            <span class="mini-actions">
+              <button type="button" class="link-btn" id="selectAllBtn">Select all</button>
+              <button type="button" class="link-btn" id="clearAllBtn">Clear</button>
+            </span>
+          </h2>
+          <div id="sortersList" class="sorters-list"></div>
+        </div>
+
+        <div class="section-gap">
+          <h2>3. Performance</h2>
+          <div class="row-between">
+            <span>Concurrency (parallel tabs)</span>
+            <strong id="concurrencyVal">5</strong>
+          </div>
+          <input type="range" id="concurrencyRange" min="1" max="15" value="5" />
+
+          <div class="row-between" style="margin-top:10px;">
+            <span>Custom Timeout (ms, optional)</span>
+            <input type="number" id="timeoutInput" placeholder="Auto" min="2000" max="60000" step="1000" style="width:110px;" />
+          </div>
+        </div>
+
+        <div id="errorBanner" class="error-banner"></div>
+
+        <div class="btn-row">
+          <button id="startBtn" class="btn btn-primary" type="button">Start Sorting</button>
+          <button id="stopBtn" class="btn btn-danger" type="button" disabled>Stop</button>
+        </div>
+      </div>
+
+      <!-- Right Results -->
+      <div class="card">
+        <h2>Live Sorting Results</h2>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Total Leads</div>
+            <div class="stat-val" id="statTotal">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Unique Domains</div>
+            <div class="stat-val" id="statDomains">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Matched</div>
+            <div class="stat-val green" id="statMatched">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Unmatched</div>
+            <div class="stat-val red" id="statUnmatched">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Elapsed</div>
+            <div class="stat-val" id="statElapsed">0.0s</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="progressText">Waiting to start...</span>
+          <span id="domainProgressText">0 / 0 domains</span>
+        </div>
+
+        <div class="exports" id="exportLinks">
+          <a class="export-btn disabled" id="dlMatched" href="#">⬇ result.csv</a>
+          <a class="export-btn disabled" id="dlMatchedUrl" href="#">⬇ resultwithurl.csv</a>
+          <a class="export-btn disabled" id="dlUnmatched" href="#">⬇ nonwebmail.csv</a>
+        </div>
+
+        <div class="toolbar">
+          <div class="tabs">
+            <button class="tab active" data-filter="all">All (<span id="countAll">0</span>)</button>
+            <button class="tab" data-filter="matched">Matched (<span id="countMatched">0</span>)</button>
+            <button class="tab" data-filter="unmatched">Unmatched (<span id="countUnmatched">0</span>)</button>
+          </div>
+          <input type="text" id="searchInput" placeholder="Filter email, domain, sorter..." style="min-width:220px;" />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Domain</th>
+                <th>Status</th>
+                <th>Sorter</th>
+                <th>Detected URL</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody">
+              <tr>
+                <td colspan="5" class="empty-state">Upload a lead file or paste emails on the left and click <strong>Start Sorting</strong>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sortersListEl = document.getElementById("sortersList");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const fileLabel = document.getElementById("fileLabel");
+    const leadsTextEl = document.getElementById("leadsText");
+    const dedupeCheck = document.getElementById("dedupeCheck");
+    const concurrencyRange = document.getElementById("concurrencyRange");
+    const concurrencyVal = document.getElementById("concurrencyVal");
+    const timeoutInput = document.getElementById("timeoutInput");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const errorBanner = document.getElementById("errorBanner");
+    const jobStatusPill = document.getElementById("jobStatusPill");
+    const resultsBody = document.getElementById("resultsBody");
+    const searchInput = document.getElementById("searchInput");
+
+    let selectedFile = null;
+    let currentJobId = null;
+    let eventSource = null;
+    let allResults = [];
+    let currentFilter = "all";
+    let sortersCatalog = [];
+
+    concurrencyRange.addEventListener("input", () => {
+      concurrencyVal.textContent = concurrencyRange.value;
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length > 0) {
+        selectedFile = e.dataTransfer.files[0];
+        fileLabel.textContent = `Selected: ${selectedFile.name}`;
+      }
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length > 0) {
+        selectedFile = fileInput.files[0];
+        fileLabel.textContent = `Selected: ${selectedFile.name}`;
+      }
+    });
+
+    document.getElementById("selectAllBtn").addEventListener("click", () => {
+      document.querySelectorAll(".sorter-checkbox").forEach(cb => cb.checked = true);
+    });
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      document.querySelectorAll(".sorter-checkbox").forEach(cb => cb.checked = false);
+    });
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        currentFilter = tab.dataset.filter;
+        renderTable();
+      });
+    });
+
+    searchInput.addEventListener("input", renderTable);
+
+    async function loadSorters() {
+      const res = await fetch("/api/sorters");
+      const data = await res.json();
+      sortersCatalog = data.sorters || [];
+      sortersListEl.innerHTML = "";
+      sortersCatalog.forEach(s => {
+        const label = document.createElement("label");
+        label.className = "sorter-item";
+        label.innerHTML = `
+          <input type="checkbox" class="sorter-checkbox" value="${s.id}" checked />
+          <div>
+            <div class="sorter-title">
+              <span>${s.name}</span>
+              <span class="sorter-pattern">${escapeHtml(s.url_pattern)}</span>
+            </div>
+            <div class="sorter-desc">${escapeHtml(s.description)}</div>
+          </div>
+        `;
+        sortersListEl.appendChild(label);
+      });
+    }
+
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.style.display = "block";
+    }
+    function clearError() {
+      errorBanner.style.display = "none";
+      errorBanner.textContent = "";
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function updateSummary(summary) {
+      document.getElementById("statTotal").textContent = summary.total ?? 0;
+      document.getElementById("statDomains").textContent = summary.unique_domains ?? 0;
+      document.getElementById("statMatched").textContent = summary.matched ?? 0;
+      document.getElementById("statUnmatched").textContent = summary.unmatched ?? 0;
+      document.getElementById("statElapsed").textContent = `${summary.elapsed_seconds ?? 0}s`;
+
+      document.getElementById("countAll").textContent = summary.processed ?? 0;
+      document.getElementById("countMatched").textContent = summary.matched ?? 0;
+      document.getElementById("countUnmatched").textContent = summary.unmatched ?? 0;
+
+      const pct = summary.total > 0 ? Math.round((summary.processed / summary.total) * 100) : 0;
+      document.getElementById("progressBar").style.width = `${pct}%`;
+      document.getElementById("progressText").textContent = `${summary.processed} / ${summary.total} leads (${pct}%)`;
+      document.getElementById("domainProgressText").textContent = `${summary.checked_domains} / ${summary.unique_domains} domains`;
+
+      jobStatusPill.textContent = summary.status;
+      jobStatusPill.className = `status-pill ${summary.status}`;
+    }
+
+    function enableDownloads(jobId, sorterIds) {
+      const dlMatched = document.getElementById("dlMatched");
+      const dlMatchedUrl = document.getElementById("dlMatchedUrl");
+      const dlUnmatched = document.getElementById("dlUnmatched");
+
+      dlMatched.href = `/api/jobs/${jobId}/download/matched`;
+      dlMatchedUrl.href = `/api/jobs/${jobId}/download/matched_with_url`;
+      dlUnmatched.href = `/api/jobs/${jobId}/download/unmatched`;
+      [dlMatched, dlMatchedUrl, dlUnmatched].forEach(el => el.classList.remove("disabled"));
+
+      document.querySelectorAll(".per-sorter-dl").forEach(el => el.remove());
+      const container = document.getElementById("exportLinks");
+      sorterIds.forEach(sid => {
+        const a = document.createElement("a");
+        a.className = "export-btn per-sorter-dl";
+        a.href = `/api/jobs/${jobId}/download/${sid}`;
+        a.textContent = `⬇ ${sid}.csv`;
+        container.appendChild(a);
+      });
+    }
+
+    function renderTable() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = allResults.filter(r => {
+        if (currentFilter === "matched" && !r.matched) return false;
+        if (currentFilter === "unmatched" && r.matched) return false;
+        if (q) {
+          const hay = `${r.email} ${r.domain} ${r.sorter_name || ""} ${r.url || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        resultsBody.innerHTML = `<tr><td colspan="5" class="empty-state">No results match the current filter.</td></tr>`;
+        return;
+      }
+
+      const slice = filtered.slice(-500).reverse();
+      resultsBody.innerHTML = slice.map(r => `
+        <tr>
+          <td>${escapeHtml(r.email)}</td>
+          <td>${escapeHtml(r.domain)}</td>
+          <td>${r.matched
+            ? '<span class="badge badge-match">Matched</span>'
+            : '<span class="badge badge-miss">Non-match</span>'}</td>
+          <td>${r.sorter_name ? escapeHtml(r.sorter_name) : '<span style="color:var(--muted)">—</span>'}</td>
+          <td>${r.url
+            ? `<a class="url-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener">${escapeHtml(r.url)}</a>`
+            : '<span style="color:var(--muted)">—</span>'}</td>
+        </tr>
+      `).join("");
+    }
+
+    startBtn.addEventListener("click", async () => {
+      clearError();
+      const chosenSorters = Array.from(document.querySelectorAll(".sorter-checkbox:checked")).map(cb => cb.value);
+      if (chosenSorters.length === 0) {
+        showError("Please select at least one sorter.");
+        return;
+      }
+      if (!selectedFile && !leadsTextEl.value.trim()) {
+        showError("Please upload a .txt/.csv file or paste at least one email address.");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("sorter_ids", chosenSorters.join(","));
+      formData.append("leads_text", leadsTextEl.value);
+      formData.append("concurrency", concurrencyRange.value);
+      formData.append("dedupe", dedupeCheck.checked ? "true" : "false");
+      if (timeoutInput.value) {
+        formData.append("timeout_ms", timeoutInput.value);
+      }
+      if (selectedFile) {
+        formData.append("file", selectedFile);
+      }
+
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      allResults = [];
+      renderTable();
+
+      try {
+        const res = await fetch("/api/jobs", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Failed to start sorting job.");
+        }
+
+        const job = data.job;
+        currentJobId = job.id;
+        updateSummary(job);
+        enableDownloads(job.id, job.sorter_ids);
+
+        if (eventSource) eventSource.close();
+        eventSource = new EventSource(`/api/jobs/${job.id}/events`);
+
+        eventSource.addEventListener("status", (e) => {
+          updateSummary(JSON.parse(e.data));
+        });
+
+        eventSource.addEventListener("result", (e) => {
+          const payload = JSON.parse(e.data);
+          allResults.push(payload.lead);
+          updateSummary(payload.summary);
+          renderTable();
+        });
+
+        eventSource.addEventListener("done", (e) => {
+          const summary = JSON.parse(e.data);
+          updateSummary(summary);
+          if (summary.status === "failed" && summary.error_message) {
+            showError(summary.error_message);
+          }
+          eventSource.close();
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+        });
+
+        eventSource.onerror = () => {
+          eventSource.close();
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+        };
+      } catch (err) {
+        showError(err.message);
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    });
+
+    stopBtn.addEventListener("click", async () => {
+      if (!currentJobId) return;
+      stopBtn.disabled = true;
+      await fetch(`/api/jobs/${currentJobId}/cancel`, { method: "POST" });
+    });
+
+    loadSorters();
+  </script>
+</body>
+</html>
