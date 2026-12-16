@@ -436,7 +436,7 @@ async def scan_emails_batch(
     emails: list[str],
     mode: str = "both",
     sorters: list[str] | None = None,
-    concurrency: int = 12,
+    concurrency: int = 4,
 ) -> list[dict[str, Any]]:
     """Run synchronous-response batch scan compatible with MailSift's /scan API."""
     active_sorters = resolve_sorters_for_mode(mode, sorters)

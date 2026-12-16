@@ -30,7 +30,7 @@ class ScanRequest(BaseModel):
     emails: list[str]
     mode: str = "both"
     sorters: list[str] | None = None
-    concurrency: int = 12
+    concurrency: int = 4
 
 
 @app.get("/health")
